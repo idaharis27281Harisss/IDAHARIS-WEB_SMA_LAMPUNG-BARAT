@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>WebGIS — Sebaran SMA/SMK/MA Kab. Lampung Barat</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Source+Serif+4:ital,wght@0,300;0,400;0,600;1,400&display=swap" rel="stylesheet">
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --green:   #1a6644;
+      --green2:  #22885a;
+      --emerald: #34d399;
+      --gold:    #c9a84c;
+      --bg:      #f7f5f0;
+      --card:    #ffffff;
+      --text:    #1c2b22;
+      --muted:   #607060;
+      --border:  #d8e8dc;
+      --sma:     #1d4ed8;
+      --smk:     #b45309;
+      --ma:      #6d28d9;
+      --negeri:  #047857;
+      --swasta:  #b91c1c;
+      --header-h: 60px;
+    }
+
+    body {
+      font-family: 'Source Serif 4', Georgia, serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* NAV */
+    nav {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 9999;
+      height: var(--header-h);
+      background: var(--green);
+      display: flex; align-items: center;
+      padding: 0 2rem;
+      box-shadow: 0 2px 16px rgba(0,0,0,.25);
+    }
+    .nav-brand {
+      font-family: 'Playfair Display', Georgia, serif;
+      font-size: 1.15rem; font-weight: 900; color: white; letter-spacing: .5px;
+      margin-right: 2.5rem; white-space: nowrap;
+    }
+    .nav-brand span { color: var(--emerald); }
+    .nav-links { display: flex; gap: .25rem; flex: 1; }
+    .nav-link {
+      padding: .4rem .9rem; border-radius: 6px; cursor: pointer;
+      font-family: 'Source Serif 4', Georgia, serif;
+      font-size: .78rem; font-weight: 600; color: rgba(255,255,255,.75);
+      border: none; background: transparent; transition: all .2s; white-space: nowrap;
+    }
+    .nav-link:hover { background: rgba(255,255,255,.12); color: white; }
+    .nav-link.active { background: rgba(255,255,255,.18); color: white; }
+    .nav-year { margin-left: auto; font-size: .7rem; color: rgba(255,255,255,.5); white-space: nowrap; }
+
+    /* PAGE SHELL */
+    .page-wrap { margin-top: var(--header-h); }
+    .section { display: none; padding: 2rem 2rem 3rem; max-width: 1360px; margin: 0 auto; }
+    .section.active { display: block; }
+
+    /* SECTION TITLE */
+    .sec-title {
+      font-family: 'Playfair Display', Georgia, serif;
+      font-size: 1.55rem; font-weight: 900; color: var(--green);
+      border-left: 5px solid var(--gold); padding-left: .9rem;
+      margin-bottom: 1.5rem; line-height: 1.2;
+    }
+    .sec-sub { font-size: .85rem; color: var(--muted); margin-top: .3rem; font-style: italic; }
+
+    /* ─── BERANDA ─── */
+    .beranda-grid { display: grid; grid-template-columns: 280px 1fr; gap: 1.5rem; align-items: start; }
+    @media(max-width:860px){ .beranda-grid { grid-template-columns: 1fr; } }
+
+    .profile-card {
+      background: var(--card); border-radius: 18px;
+      padding: 2rem 1.5rem; text-align: center;
+      border: 1px solid var(--border);
+      box-shadow: 0 4px 24px rgba(0,0,0,.07);
+      position: sticky; top: calc(var(--header-h) + 1rem);
+    }
+    .avatar-wrap { position: relative; display: inline-block; cursor: pointer; margin-bottom: 1rem; }
+    .avatar-circle {
+      width: 110px; height: 110px; border-radius: 50%;
+      background: linear-gradient(135deg, var(--green2), var(--emerald));
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Playfair Display', serif; font-size: 2.4rem; color: white; font-weight: 900;
+      border: 4px solid white; box-shadow: 0 4px 20px rgba(34,136,90,.3);
+      overflow: hidden; margin: 0 auto;
+    }
+    .avatar-circle img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+    .avatar-overlay {
+      position: absolute; inset: 0; border-radius: 50%;
+      background: rgba(0,0,0,.45); display: flex; flex-direction: column;
+      align-items: center; justify-content: center; opacity: 0;
+      transition: opacity .2s; color: white; font-size: .62rem; font-weight: 700; gap: .2rem;
+    }
+    .avatar-wrap:hover .avatar-overlay { opacity: 1; }
+    .avatar-overlay span { font-size: 1.3rem; }
+    #photoInput { display: none; }
+    .profile-name { font-family: 'Playfair Display', serif; font-size: 1.1rem; font-weight: 900; color: var(--text); line-height: 1.3; }
+    .profile-npm { font-size: .78rem; color: var(--muted); margin-top: .3rem; font-style: italic; }
+    .profile-divider { border: none; border-top: 1px solid var(--border); margin: 1rem 0; }
+    .profile-meta { text-align: left; }
+    .pmeta-row { display: flex; gap: .6rem; margin-bottom: .55rem; align-items: flex-start; }
+    .pmeta-icon { font-size: .9rem; flex-shrink: 0; margin-top: .1rem; }
+    .pmeta-text { font-size: .78rem; color: var(--text); line-height: 1.4; }
+    .pmeta-text label { display: block; font-size: .64rem; text-transform: uppercase; letter-spacing: .7px; color: var(--muted); font-weight: 600; margin-bottom: .1rem; }
+    .profile-badge {
+      margin-top: 1.1rem; background: linear-gradient(135deg, var(--green), var(--green2));
+      color: white; padding: .55rem 1rem; border-radius: 8px;
+      font-size: .75rem; font-weight: 600; line-height: 1.5;
+    }
+
+    .beranda-right { display: flex; flex-direction: column; gap: 1.25rem; }
+
+    .about-card {
+      background: var(--card); border-radius: 18px; padding: 1.75rem 2rem;
+      border: 1px solid var(--border); box-shadow: 0 4px 24px rgba(0,0,0,.06);
+    }
+    .about-card h2 { font-family: 'Playfair Display', serif; font-size: 1.05rem; font-weight: 900; color: var(--green); margin-bottom: .75rem; }
+    .about-card p { font-size: .88rem; color: var(--text); line-height: 1.8; margin-bottom: .6rem; }
+
+    .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    @media(max-width:600px){ .info-grid { grid-template-columns: 1fr; } }
+    .info-box {
+      background: var(--card); border-radius: 14px; padding: 1.1rem 1.3rem;
+      border: 1px solid var(--border); box-shadow: 0 2px 12px rgba(0,0,0,.05);
+    }
+    .info-box .ib-icon { font-size: 1.5rem; margin-bottom: .4rem; }
+    .info-box h3 { font-family: 'Playfair Display', serif; font-size: .9rem; font-weight: 700; color: var(--green); margin-bottom: .35rem; }
+    .info-box p { font-size: .78rem; color: var(--muted); line-height: 1.6; }
+
+    /* STATS ROW */
+    .stats-row { display: grid; grid-template-columns: repeat(5,1fr); gap: .9rem; margin-bottom: 1.25rem; }
+    @media(max-width:900px){ .stats-row { grid-template-columns: repeat(3,1fr); } }
+    @media(max-width:560px){ .stats-row { grid-template-columns: repeat(2,1fr); } }
+    .stat-card {
+      background: var(--card); border-radius: 14px; padding: 1rem 1.1rem;
+      border: 1px solid var(--border); box-shadow: 0 1px 8px rgba(0,0,0,.05);
+      display: flex; align-items: center; gap: .75rem;
+    }
+    .stat-icon { width: 42px; height: 42px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 1.15rem; flex-shrink: 0; }
+    .stat-label { font-size: .64rem; text-transform: uppercase; letter-spacing: .7px; color: var(--muted); font-weight: 600; }
+    .stat-value { font-family: 'Playfair Display', serif; font-size: 1.55rem; font-weight: 900; line-height: 1; }
+
+    /* ─── PETA ─── */
+    .peta-layout { display: grid; grid-template-columns: 1fr 360px; gap: 1.25rem; }
+    @media(max-width:1024px){ .peta-layout { grid-template-columns: 1fr; } }
+
+    .map-card { background: var(--card); border-radius: 18px; overflow: hidden; border: 1px solid var(--border); box-shadow: 0 4px 24px rgba(0,0,0,.07); }
+    .card-head { padding: .85rem 1.3rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; }
+    .card-title { font-family: 'Playfair Display', serif; font-size: .95rem; font-weight: 900; }
+    .filter-bar { display: flex; gap: .4rem; flex-wrap: wrap; }
+    .filter-btn {
+      padding: .28rem .7rem; border-radius: 50px; border: 2px solid var(--border);
+      font-family: 'Source Serif 4', Georgia, serif;
+      font-size: .68rem; font-weight: 700; cursor: pointer; transition: all .2s;
+      background: white; color: var(--muted);
+    }
+    .filter-btn.active, .filter-btn:hover { color: white; border-color: transparent; }
+    .filter-btn[data-filter="all"].active    { background: var(--green); }
+    .filter-btn[data-filter="SMA"].active    { background: var(--sma); }
+    .filter-btn[data-filter="SMK"].active    { background: var(--smk); }
+    .filter-btn[data-filter="MA"].active     { background: var(--ma); }
+    .filter-btn[data-filter="NEGERI"].active { background: var(--negeri); }
+    .filter-btn[data-filter="SWASTA"].active { background: var(--swasta); }
+    #map { height: 470px; width: 100%; }
+    .legend-row { padding: .7rem 1.3rem; border-top: 1px solid var(--border); display: flex; gap: 1rem; flex-wrap: wrap; }
+    .legend-item { display: flex; align-items: center; gap: .4rem; font-size: .7rem; font-weight: 600; }
+    .legend-dot { width: 11px; height: 11px; border-radius: 50%; }
+
+    .table-panel { background: var(--card); border-radius: 18px; overflow: hidden; border: 1px solid var(--border); box-shadow: 0 4px 24px rgba(0,0,0,.07); display: flex; flex-direction: column; }
+    .search-bar { margin: .65rem 1rem; display: flex; align-items: center; gap: .5rem; background: var(--bg); border-radius: 8px; padding: .4rem .7rem; border: 1px solid var(--border); }
+    .search-bar input { border: none; background: transparent; outline: none; width: 100%; font-family: 'Source Serif 4', serif; font-size: .8rem; color: var(--text); }
+    .school-list { overflow-y: auto; flex: 1; max-height: 460px; }
+    .school-item { padding: .7rem 1rem; border-bottom: 1px solid var(--bg); cursor: pointer; transition: background .15s; display: flex; gap: .7rem; align-items: flex-start; }
+    .school-item:hover { background: var(--bg); }
+    .school-item.active { background: #e6f5ee; }
+    .school-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; margin-top: .3rem; }
+    .school-name { font-size: .8rem; font-weight: 700; color: var(--text); line-height: 1.3; }
+    .school-meta { font-size: .67rem; color: var(--muted); margin-top: .12rem; }
+    .badge { display: inline-block; padding: .08rem .4rem; border-radius: 4px; font-size: .6rem; font-weight: 800; margin-right: .25rem; color: white; }
+
+    /* POPUP */
+    .leaflet-popup-content-wrapper { border-radius: 12px !important; padding: 0 !important; overflow: hidden; min-width: 230px; }
+    .leaflet-popup-content { margin: 0 !important; padding: 0 !important; }
+    .popup-inner { padding: .9rem 1rem; }
+    .popup-title { font-family: 'Playfair Display', serif; font-weight: 900; font-size: .88rem; color: var(--text); margin-bottom: .45rem; line-height: 1.3; }
+    .popup-row { font-size: .73rem; color: var(--muted); margin-bottom: .22rem; }
+    .popup-row b { color: var(--text); }
+
+    /* ─── STATISTIK ─── */
+    .charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
+    @media(max-width:720px){ .charts-grid { grid-template-columns: 1fr; } }
+    .chart-card { background: var(--card); border-radius: 18px; padding: 1.4rem 1.6rem; border: 1px solid var(--border); box-shadow: 0 4px 24px rgba(0,0,0,.06); }
+    .chart-card canvas { max-height: 220px; }
+    .chart-card-wide { grid-column: 1 / -1; }
+
+    /* ─── ANALISIS ─── */
+    .analisis-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
+    @media(max-width:720px){ .analisis-grid { grid-template-columns: 1fr; } }
+
+    .analisis-card {
+      background: var(--card); border-radius: 18px; padding: 1.4rem 1.6rem;
+      border: 1px solid var(--border); box-shadow: 0 4px 24px rgba(0,0,0,.06);
+    }
+    .analisis-card h3 { font-family: 'Playfair Display', serif; font-size: .95rem; font-weight: 900; color: var(--green); margin-bottom: 1rem; }
+    .kec-bar-item { display: flex; align-items: center; gap: .7rem; margin-bottom: .65rem; }
+    .kec-bar-label { font-size: .75rem; font-weight: 600; width: 140px; flex-shrink: 0; color: var(--text); }
+    .kec-bar-track { flex: 1; background: var(--bg); border-radius: 6px; height: 10px; overflow: hidden; }
+    .kec-bar-fill { height: 100%; border-radius: 6px; background: linear-gradient(90deg, var(--green2), var(--emerald)); transition: width .6s ease; }
+    .kec-bar-num { font-size: .73rem; font-weight: 800; color: var(--green); width: 20px; text-align: right; }
+
+    .ratio-table { width: 100%; border-collapse: collapse; font-size: .78rem; }
+    .ratio-table th { text-align: left; padding: .5rem .6rem; font-size: .65rem; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); font-weight: 600; border-bottom: 2px solid var(--border); }
+    .ratio-table td { padding: .5rem .6rem; border-bottom: 1px solid var(--bg); color: var(--text); }
+    .ratio-table tr:last-child td { border-bottom: none; }
+    .ratio-pill { display: inline-block; padding: .15rem .5rem; border-radius: 50px; font-size: .65rem; font-weight: 800; color: white; }
+
+    .finding-list { list-style: none; }
+    .finding-list li { display: flex; gap: .7rem; padding: .65rem 0; border-bottom: 1px solid var(--bg); font-size: .82rem; line-height: 1.55; color: var(--text); }
+    .finding-list li:last-child { border-bottom: none; }
+    .finding-icon { font-size: 1rem; flex-shrink: 0; margin-top: .05rem; }
+    .finding-list strong { color: var(--green); }
+
+    /* ─── TENTANG ─── */
+    .tentang-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
+    @media(max-width:720px){ .tentang-grid { grid-template-columns: 1fr; } }
+    .tentang-card { background: var(--card); border-radius: 18px; padding: 1.5rem 1.75rem; border: 1px solid var(--border); box-shadow: 0 4px 24px rgba(0,0,0,.06); }
+    .tentang-card h3 { font-family: 'Playfair Display', serif; font-size: 1rem; font-weight: 900; color: var(--green); margin-bottom: .9rem; }
+    .tentang-card p { font-size: .85rem; line-height: 1.8; color: var(--text); margin-bottom: .6rem; }
+    .tech-list { list-style: none; display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
+    .tech-list li { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: .3rem .7rem; font-size: .72rem; font-weight: 700; color: var(--green); }
+    .ref-list { list-style: none; }
+    .ref-list li { font-size: .78rem; color: var(--muted); padding: .45rem 0; border-bottom: 1px solid var(--bg); line-height: 1.5; }
+    .ref-list li:last-child { border-bottom: none; }
+    .ref-list b { color: var(--text); }
+
+    .tentang-full { grid-column: 1 / -1; }
+
+    footer { text-align: center; padding: 1.5rem; font-size: .72rem; color: var(--muted); border-top: 1px solid var(--border); margin-top: 1rem; }
+  </style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-brand">Web<span>GIS</span> Lampung Barat</div>
+  <div class="nav-links">
+    <button class="nav-link active" onclick="showSection('beranda')">🏠 Beranda</button>
+    <button class="nav-link" onclick="showSection('peta')">🗺 Peta</button>
+    <button class="nav-link" onclick="showSection('statistik')">📊 Statistik</button>
+    <button class="nav-link" onclick="showSection('analisis')">🔍 Analisis Sebaran</button>
+    <button class="nav-link" onclick="showSection('tentang')">👩‍🎓 Tentang Peneliti</button>
+  </div>
+  <div class="nav-year">Universitas Lampung · 2026</div>
+</nav>
+
+<div class="page-wrap">
+
+  <!-- ══════════════════════════════ BERANDA ══════════════════════════════ -->
+  <div class="section active" id="sec-beranda">
+    <div class="sec-title">Beranda<div class="sec-sub">Profil Peneliti & Gambaran Penelitian WebGIS</div></div>
+    <div class="beranda-grid">
+
+      <!-- Profile Card -->
+      <div class="profile-card">
+        <div class="avatar-wrap" onclick="document.getElementById('photoInput').click()" title="Klik untuk upload foto">
+          <div class="avatar-circle" id="avatarBox"><span id="avatarInitial">IH</span></div>
+          <div class="avatar-overlay"><span>📷</span>Upload Foto</div>
+          <input type="file" id="photoInput" accept="image/*"/>
+        </div>
+        <div class="profile-name">Ida Harisyotul Mungawanah</div>
+        <div class="profile-npm">NPM: 2313034015</div>
+        <hr class="profile-divider">
+        <div class="profile-meta">
+          <div class="pmeta-row"><span class="pmeta-icon">🎓</span><div class="pmeta-text"><label>Program Studi</label>Pendidikan Geografi</div></div>
+          <div class="pmeta-row"><span class="pmeta-icon">🏛</span><div class="pmeta-text"><label>Universitas</label>Universitas Lampung</div></div>
+          <div class="pmeta-row"><span class="pmeta-icon">📚</span><div class="pmeta-text"><label>Mata Kuliah</label>Perancangan WEBGIS</div></div>
+          <div class="pmeta-row"><span class="pmeta-icon">📅</span><div class="pmeta-text"><label>Tahun</label>2026</div></div>
+        </div>
+        <div class="profile-badge">📍 WebGIS Sebaran Sekolah<br>Kabupaten Lampung Barat</div>
+      </div>
+
+      <!-- Right side -->
+      <div class="beranda-right">
+        <div class="about-card">
+          <h2>📖 Tentang Penelitian</h2>
+          <p>
+            Dashboard WebGIS ini merupakan visualisasi interaktif persebaran Sekolah Menengah Atas (SMA), Sekolah Menengah Kejuruan (SMK), dan Madrasah Aliyah (MA) di <strong>Kabupaten Lampung Barat</strong>, Provinsi Lampung.
+          </p>
+          <p>
+            Data yang ditampilkan bersumber dari GeoJSON hasil digitasi dan verifikasi lapangan yang memuat <strong>41 satuan pendidikan</strong> yang tersebar di 15 kecamatan. Setiap titik sekolah dilengkapi informasi NPSN, jenjang, status, alamat, dan kecamatan.
+          </p>
+          <p>
+            Tujuan penelitian ini adalah menganalisis pola spasial persebaran sekolah guna mendukung perencanaan pendidikan yang lebih merata dan berkeadilan di wilayah Lampung Barat.
+          </p>
+        </div>
+
+        <div class="info-grid">
+          <div class="info-box"><div class="ib-icon">🗺</div><h3>Wilayah Kajian</h3><p>Kabupaten Lampung Barat, Provinsi Lampung — mencakup 15 kecamatan dengan luas ±4.950,40 km².</p></div>
+          <div class="info-box"><div class="ib-icon">📌</div><h3>Sumber Data</h3><p>Data Pokok Pendidikan (Dapodik), GeoJSON digitasi mandiri, dan verifikasi koordinat via Google Maps.</p></div>
+          <div class="info-box"><div class="ib-icon">🛠</div><h3>Teknologi</h3><p>Leaflet.js untuk pemetaan interaktif, Chart.js untuk visualisasi data, HTML/CSS/JS murni tanpa framework tambahan.</p></div>
+          <div class="info-box"><div class="ib-icon">🎯</div><h3>Metode</h3><p>Analisis spasial deskriptif dengan pendekatan kartografi digital berbasis web untuk pemetaan persebaran fasilitas pendidikan.</p></div>
+        </div>
+
+        <!-- Mini stats -->
+        <div class="stats-row" id="statsRowBeranda"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════ PETA ══════════════════════════════ -->
+  <div class="section" id="sec-peta">
+    <div class="sec-title">Peta Sebaran<div class="sec-sub">Visualisasi Interaktif Lokasi Sekolah — Kab. Lampung Barat</div></div>
+
+    <!-- Stats -->
+    <div class="stats-row" id="statsRowPeta"></div>
+
+    <div class="peta-layout">
+      <div class="map-card">
+        <div class="card-head">
+          <div class="card-title">🗺 Peta Sebaran SMA / SMK / MA</div>
+          <div class="filter-bar" id="filterBar">
+            <button class="filter-btn active" data-filter="all">Semua</button>
+            <button class="filter-btn" data-filter="SMA">SMA</button>
+            <button class="filter-btn" data-filter="SMK">SMK</button>
+            <button class="filter-btn" data-filter="MA">MA</button>
+            <button class="filter-btn" data-filter="NEGERI">Negeri</button>
+            <button class="filter-btn" data-filter="SWASTA">Swasta</button>
+          </div>
+        </div>
+        <div id="map"></div>
+        <div class="legend-row">
+          <div class="legend-item"><div class="legend-dot" style="background:#1d4ed8"></div>SMA</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#b45309"></div>SMK</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#6d28d9"></div>MA</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#047857;outline:2px solid #047857;outline-offset:2px"></div>Negeri</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#b91c1c;outline:2px solid #b91c1c;outline-offset:2px"></div>Swasta</div>
+        </div>
+      </div>
+
+      <div class="table-panel">
+        <div class="card-head">
+          <div class="card-title">📋 Daftar Sekolah <span id="countBadge" style="font-size:.73rem;font-weight:600;color:var(--muted)"></span></div>
+        </div>
+        <div class="search-bar">
+          <span>🔍</span>
+          <input type="text" id="searchInput" placeholder="Cari nama sekolah atau kecamatan…"/>
+        </div>
+        <div class="school-list" id="schoolList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════ STATISTIK ══════════════════════════════ -->
+  <div class="section" id="sec-statistik">
+    <div class="sec-title">Statistik<div class="sec-sub">Ringkasan Distribusi Sekolah per Jenjang, Status & Wilayah</div></div>
+    <div class="stats-row" id="statsRowStatistik"></div>
+    <div class="charts-grid">
+      <div class="chart-card"><div class="card-title" style="margin-bottom:.9rem">📊 Jumlah per Jenjang</div><canvas id="chartJenjang"></canvas></div>
+      <div class="chart-card"><div class="card-title" style="margin-bottom:.9rem">🏛 Status Sekolah</div><canvas id="chartStatus"></canvas></div>
+      <div class="chart-card chart-card-wide"><div class="card-title" style="margin-bottom:.9rem">📍 Jumlah Sekolah per Kecamatan (Semua Kecamatan)</div><canvas id="chartKecAll"></canvas></div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════ ANALISIS ══════════════════════════════ -->
+  <div class="section" id="sec-analisis">
+    <div class="sec-title">Analisis Sebaran<div class="sec-sub">Kajian Distribusi Spasial & Komposisi Sekolah</div></div>
+    <div class="analisis-grid">
+
+      <div class="analisis-card">
+        <h3>📊 Sebaran per Kecamatan</h3>
+        <div id="kecBarChart"></div>
+      </div>
+
+      <div class="analisis-card">
+        <h3>📋 Rasio Negeri–Swasta per Kecamatan</h3>
+        <table class="ratio-table">
+          <thead><tr><th>Kecamatan</th><th>Total</th><th>Negeri</th><th>Swasta</th><th>Rasio</th></tr></thead>
+          <tbody id="ratioTableBody"></tbody>
+        </table>
+      </div>
+
+      <div class="analisis-card" style="grid-column:1/-1">
+        <h3>🔍 Temuan & Analisis</h3>
+        <ul class="finding-list" id="findingList"></ul>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════ TENTANG ══════════════════════════════ -->
+  <div class="section" id="sec-tentang">
+    <div class="sec-title">Tentang Peneliti<div class="sec-sub">Identitas, Latar Belakang & Referensi Penelitian</div></div>
+    <div class="tentang-grid">
+      <div class="tentang-card">
+        <h3>👩‍🎓 Identitas Peneliti</h3>
+        <p><strong>Nama Lengkap:</strong> Ida Harisyotul Mungawanah</p>
+        <p><strong>NPM:</strong> 2313034015</p>
+        <p><strong>Program Studi:</strong> Pendidikan Geografi</p>
+        <p><strong>Fakultas:</strong> Keguruan dan Ilmu Pendidikan</p>
+        <p><strong>Universitas:</strong> Universitas Lampung</p>
+        <p><strong>Mata Kuliah:</strong> Perancangan WEBGIS</p>
+        <p><strong>Tahun Akademik:</strong> 2025/2026</p>
+      </div>
+      <div class="tentang-card">
+        <h3>🛠 Teknologi yang Digunakan</h3>
+        <p>Dashboard WebGIS ini dikembangkan menggunakan teknologi web standar (HTML5, CSS3, Vanilla JavaScript) tanpa dependensi framework berat, sehingga dapat dijalankan langsung di browser atau di-deploy ke GitHub Pages.</p>
+        <ul class="tech-list">
+          <li>Leaflet.js 1.9.4</li><li>Chart.js 4.4.1</li><li>OpenStreetMap</li>
+          <li>GeoJSON</li><li>HTML5 / CSS3</li><li>Vanilla JS</li>
+          <li>GitHub Pages</li>
+        </ul>
+      </div>
+      <div class="tentang-card">
+        <h3>🎯 Tujuan & Manfaat Penelitian</h3>
+        <p>Penelitian ini bertujuan untuk memetakan secara digital persebaran sekolah menengah di Kabupaten Lampung Barat guna memperoleh gambaran yang jelas tentang aksesibilitas dan pemerataan layanan pendidikan.</p>
+        <p>Hasil peta digital ini diharapkan dapat membantu Dinas Pendidikan, perencana wilayah, dan masyarakat dalam mengidentifikasi zona layanan pendidikan dan merencanakan penambahan sekolah baru.</p>
+      </div>
+      <div class="tentang-card">
+        <h3>📚 Daftar Pustaka</h3>
+        <ul class="ref-list">
+          <li><b>Prahasta, E. (2009).</b> Sistem Informasi Geografis: Konsep-Konsep Dasar. Informatika, Bandung.</li>
+          <li><b>Dapodik Kemendikbud (2024).</b> Data Pokok Pendidikan Kab. Lampung Barat. <em>data.dikdasmen.kemdikbud.go.id</em></li>
+          <li><b>Agafonkin, V. (2024).</b> Leaflet.js Documentation v1.9.4. <em>leafletjs.com</em></li>
+          <li><b>OpenStreetMap Contributors (2024).</b> OpenStreetMap Data. <em>openstreetmap.org</em></li>
+          <li><b>BPS Lampung Barat (2023).</b> Kabupaten Lampung Barat Dalam Angka 2023. BPS, Liwa.</li>
+        </ul>
+      </div>
+      <div class="tentang-card tentang-full">
+        <h3>📝 Pernyataan Keaslian</h3>
+        <p>Dashboard WebGIS ini merupakan karya tugas akademik yang dikerjakan secara mandiri oleh mahasiswa Program Studi Pendidikan Geografi Universitas Lampung sebagai pemenuhan tugas Mata Kuliah Perancangan WEBGIS. Data koordinat sekolah diperoleh melalui digitasi mandiri berdasarkan data Dapodik dan verifikasi lapangan. Karya ini dapat digunakan sebagai referensi akademik dengan mencantumkan sumber yang sesuai.</p>
+      </div>
+    </div>
+  </div>
+
+</div><!-- .page-wrap -->
+
+<footer>© 2026 Ida Harisyotul Mungawanah · NPM 2313034015 · Pendidikan Geografi · Universitas Lampung</footer>
+
+<!-- ═══ SCRIPTS ═══ -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+// ─── DATA ────────────────────────────────────────────────────────────────────
+const DATA = [{"No":1,"NPSN":10648379,"Nama":"MAN 1 LAMPUNG BARAT","Jenjang":"MA","Status":"NEGERI","Kecamatan":"Balik Bukit","lat":-5.0289,"lng":104.102,"Alamat":"Jl. Kampus No. 66, Pekon Gunung Sugih, Kecamatan Balik Bukit, Kabupaten Lampung Barat, Lampung"},{"No":2,"NPSN":10648380,"Nama":"MAS YAMSU","Jenjang":"MA","Status":"SWASTA","Kecamatan":"Balik Bukit","lat":-5.004357,"lng":104.03704,"Alamat":"Jl. KHM Sufi No. 55, Pekon Balak, Padang Cahya, Kecamatan Balik Bukit, Kabupaten Lampung Barat, Provinsi Lampung"},{"No":3,"NPSN":10803533,"Nama":"SMA NEGERI 1 LIWA","Jenjang":"SMA","Status":"NEGERI","Kecamatan":"Balik Bukit","lat":-5.039,"lng":104.0987,"Alamat":"Jl. Piere Tendean 1/3, Way Empulau Ulu, Kecamatan Balik Bukit, Kabupaten Lampung Barat, Lampung."},{"No":4,"NPSN":10814892,"Nama":"SMA NEGERI 2 LIWA","Jenjang":"SMA","Status":"NEGERI","Kecamatan":"Balik Bukit","lat":-5.0343,"lng":104.0859,"Alamat":"Jl. Gajah Mada No.1, Seranggas, RT 1/RW 4, Pasar Liwa, Kecamatan Balik Bukit, Kabupaten Lampung Barat, Provinsi Lampung"},{"No":5,"NPSN":70032922,"Nama":"SMK CENDEKIA MUDA LIWA","Jenjang":"SMK","Status":"SWASTA","Kecamatan":"Balik Bukit","lat":-5.0326,"lng":104.0518,"Alamat":"JL. Sersan Sulaiman, Pekon/Desa Way Mengaku, Kecamatan Balik Bukit, Kabupaten Lampung Barat, Provinsi Lampung"},{"No":6,"NPSN":70025134,"Nama":"SMK IT DAR EL-FATH SCHOOL","Jenjang":"SMK","Status":"SWASTA","Kecamatan":"Balik Bukit","lat":-5.0171,"lng":104.1179,"Alamat":"Jl. Jenderal Sudirman, Kawasan Sekuting Terpadu, Watas, Kec. Balik Bukit, Kab. Lampung Barat, Provinsi Lampung"},{"No":7,"NPSN":10803530,"Nama":"SMK NEGERI 1 LIWA","Jenjang":"SMK","Status":"NEGERI","Kecamatan":"Balik Bukit","lat":-5.0174,"lng":104.1075,"Alamat":"Jl. KH Ahmad Dahlan No.077, Padang Dalom, Kecamatan Balik Bukit, Kabupaten Lampung Barat, Provinsi Lampung"},{"No":8,"NPSN":10803531,"Nama":"SMA NEGERI 1 BELALAU","Jenjang":"SMA","Status":"NEGERI","Kecamatan":"Belalau","lat":-5.0077,"lng":104.1881,"Alamat":"Jl. P. Diponegoro No. 001, Kejadian, Kec. Belalau, Kabupaten Lampung Barat, Provinsi Lampung"},{"No":9,"NPSN":10648390,"Nama":"MAS YAPSI","Jenjang":"MA","Status":"SWASTA","Kecamatan":"Sumber Jaya","lat":-5.005,"lng":104.4896,"Alamat":"Jalan Lintas Liwa No.164, Desa/Kelurahan Sukapura, Kecamatan Sumber Jaya, Kabupaten Lampung Barat, Provinsi Lampung"},{"No":10,"NPSN":10803538,"Nama":"SMAN 1 SUMBERJAYA","Jenjang":"SMA","Status":"NEGERI","Kecamatan":"Sumber Jaya","lat":-5.0141,"lng":104.4888,"Alamat":"Jl. Pasundan, Kelurahan Tugusari, Kecamatan Sumber Jaya, Kabupaten Lampung Barat, Provinsi Lampung"},{"No":11,"NPSN":10648389,"Nama":"MAS NURUL IMAN","Jenjang":"MA","Status":"SWASTA","Kecamatan":"Sekincau","lat":-5.044,"lng":104.3108,"Alamat":"Jalan Simpang Kebas No. 108, Sekincau, Kec. Sekincau, Lampung Barat"},{"No":12,"NPSN":10803536,"Nama":"SMAN 1 SEKINCAU","Jenjang":"SMA","Status":"NEGERI","Kecamatan":"Sekincau","lat":-5.0301,"lng":104.3073,"Alamat":"Jl. Pasar Baru Giham Sukamaju No.13, RT 02 / RW 04, Desa/Kelurahan Giham Sukamaju, Kecamatan Sekincau, Kabupaten Lampung Barat, Provinsi Lampung"},{"No":13,"NPSN":69971568,"Nama":"SMK BHAKTI WIYATA PAMPANGAN","Jenjang":"SMK","Status":"SWASTA","Kecamatan":"Sekincau","lat":-5.0204,"lng":104.2949,"Alamat":"Jl. Raya Pampangan No. 099, Pekon Pampangan, RT 01 RW 01, Kecamatan Sekincau, Kabupaten Lampung Barat, Provinsi Lampung"},{"No":14,"NPSN":10810017,"Nama":"SMA NEGERI 1 BATUBRAK","Jenjang":"SMA","Status":"NEGERI","Kecamatan":"Batu Brak","lat":-5.0224,"lng":104.1644,"Alamat":"Jl. Pangeran Maulana Balyan No. 01, Pekon Balak, Kecamatan Batu Brak, Kabupaten Lampung Barat, Provinsi Lampung"},{"No":15,"NPSN":69976006,"Nama":"MAS AL FURQON","Jenjang":"MA","Status":"SWASTA","Kecamatan":"Waytenong","lat":-5.029366,"lng":104.4289,"Alamat":"Jalan Lintas Liwa, Bodong Jaya, Kelurahan Pajar Bulan, Kecamatan Way Tenong, Kabupaten Lampung Barat, Provinsi Lampung."},{"No":16,"NPSN":10648393,"Nama":"MAS AL IRSYAD DARUSSALAM","Jenjang":"MA","Status":"SWASTA","Kecamatan":"Waytenong","lat":-5.0459,"lng":104.4091,"Alamat":"Jalan Simpang Rigis, Desa/Kelurahan Pajar Bulan, Kecamatan Way Tenong, Kabupaten Lampung Barat, Provinsi Lampung"},{"No":17,"NPSN":10803539,"Nama":"SMA NEGERI 1 WAY TENONG","Jenjang":"SMA","Status":"NEGERI","Kecamatan":"Waytenong","lat":-5.0529,"lng":104.3992,"Alamat":"Jl. Pasar Senin, Kelurahan Pajar Bulan, Kecamatan Way Tenong, Kabupaten Lampung Barat, Provinsi Lampung"},{"No":18,"NPSN":10810205,"Nama":"SMA NEGERI 2 WAY TENONG","Jenjang":"SMA","Status":"NEGERI","Kecamatan":"Waytenong","lat":-5.102,"lng":104.355,"Alamat":"JL. LINTAS LIWA PEKON SUKANANTI, Kec. Waytenong, Kab. Lampung Barat, Prov. Lampung"},{"No":19,"NPSN":10803528,"Nama":"SMK NEGERI 1 WAY TENONG","Jenjang":"SMK","Status":"NEGERI","Kecamatan":"Waytenong","lat":-5.0641,"lng":104.4405,"Alamat":"JL. Lintas Liwa, Gang Bogor, Pajar Bulan, Kecamatan Way Tenong, Kabupaten Lampung Barat, Provinsi Lampung"},{"No":20,"NPSN":10803537,"Nama":"SMA NEGERI 1 SUKAU","Jenjang":"SMA","Status":"NEGERI","Kecamatan":"Sukau","lat":-4.919,"lng":104.0182,"Alamat":"Jl. Lintas Lombok, Desa Pagar Dewa, Kec. Sukau, Kabupaten Lampung Barat, Lampung"},{"No":21,"NPSN":10803610,"Nama":"SMA SWASTA AR-RAHMAN","Jenjang":"SMA","Status":"SWASTA","Kecamatan":"Sukau","lat":-4.933,"lng":104.0299,"Alamat":"Jl. Raya Liwa - Ranau KM. 20, Buay Nyerupa, Kec. Sukau, Kab. Lampung Barat, Provinsi Lampung"},{"No":22,"NPSN":10803611,"Nama":"SMAS BHAKTI MULYA","Jenjang":"SMA","Status":"SWASTA","Kecamatan":"Suoh","lat":-5.3036,"lng":104.3085,"Alamat":"JL. SUKABUMI SANGGI NO 79, Kec. Suoh, Kab. Lampung Barat, Prov. Lampung."},{"No":23,"NPSN":10810981,"Nama":"SMK NEGERI 1 SUOH","Jenjang":"SMK","Status":"NEGERI","Kecamatan":"Suoh","lat":-5.3002,"lng":104.3317,"Alamat":"Jl. Pelajar Srirejo No.01, Banding Agung, Kec. Suoh, Kabupaten Lampung Barat, Lampung"},{"No":24,"NPSN":69969030,"Nama":"SMAN 1 LUMBOK SEMINUNG","Jenjang":"SMA","Status":"NEGERI","Kecamatan":"Lumbok Seminung","lat":-4.9379,"lng":103.9292,"Alamat":"Jl. Raya Wisata Lumbok, Kelurahan Lombok, Kecamatan Lumbok Seminung, Kabupaten Lampung Barat, Provinsi Lampung"},{"No":25,"NPSN":70045334,"Nama":"SMK ISLAM MIFTAH AL ISTIQLALIYAH","Jenjang":"SMK","Status":"SWASTA","Kecamatan":"Lumbok Seminung","lat":-4.9409654,"lng":103.943215,"Alamat":"JL. Lintas Wisata Lumbok Seminung, Pemangku Tebaheni, Pekon Lombok Timur, Kecamatan Lumbok Seminung, Kabupaten Lampung Barat, Provinsi Lampung"},{"No":26,"NPSN":69734327,"Nama":"MAS NURUL ULUM","Jenjang":"MA","Status":"SWASTA","Kecamatan":"Kebun Tebu","lat":-5.043171,"lng":104.527032,"Alamat":"Jalan Raya Bungin Gang Pramuka No. 171, Kec. Kebun Tebu, Kab. Lampung Barat, Prov. Lampung."},{"No":27,"NPSN":10810206,"Nama":"SMA NEGERI 1 KEBUN TEBU","Jenjang":"SMA","Status":"NEGERI","Kecamatan":"Kebun Tebu","lat":-5.0686,"lng":104.5217,"Alamat":"JL. RAYA BUNGIN, Kec. Kebun Tebu, Kab. Lampung Barat, Prov. Lampung."},{"No":28,"NPSN":10803529,"Nama":"SMK NEGERI 1 KEBUN TEBU","Jenjang":"SMK","Status":"NEGERI","Kecamatan":"Kebun Tebu","lat":-5.0463,"lng":104.5145,"Alamat":"JL. A.BANDANIJI SUJAI, Kec. Kebun Tebu, Kab. Lampung Barat, Prov. Lampung."},{"No":29,"NPSN":10648378,"Nama":"MAS RADEN INTAN","Jenjang":"MA","Status":"SWASTA","Kecamatan":"Air Hitam","lat":-5.012056,"lng":104.393901,"Alamat":"Jalan Raya Air Hitam, Desa/Kelurahan Semarang Jaya, Kecamatan Air Hitam, Kabupaten Lampung Barat, Provinsi Lampung"},{"No":30,"NPSN":69941632,"Nama":"MAS ROUDLOTUS SHOLIHIN","Jenjang":"MA","Status":"SWASTA","Kecamatan":"Air Hitam","lat":-5.0916,"lng":104.4324,"Alamat":"Jalan Raya Gunung Terang No. 09, Kec. Air Hitam, Kab. Lampung Barat, Prov. Lampung."},{"No":31,"NPSN":69831996,"Nama":"SMA NEGERI 1 AIR HITAM","Jenjang":"SMA","Status":"NEGERI","Kecamatan":"Air Hitam","lat":-5.126861,"lng":104.426375,"Alamat":"Jl. Raya Air Hitam, Pekon Gunung Terang, Kecamatan Air Hitam, Kabupaten Lampung Barat, Provinsi Lampung"},{"No":32,"NPSN":69971820,"Nama":"SMA NEGERI 1 BATU KETULIS","Jenjang":"SMA","Status":"NEGERI","Kecamatan":"Batu Ketulis","lat":-5.0257,"lng":104.2468,"Alamat":"Jl. SMA, Batu Kebayan, Kecamatan Batu Ketulis, Kabupaten Lampung Barat, Provinsi Lampung"},{"No":33,"NPSN":69958330,"Nama":"SMK NEGERI 1 BATU KETULIS","Jenjang":"SMK","Status":"NEGERI","Kecamatan":"Batu Ketulis","lat":-5.0313,"lng":104.2913,"Alamat":"Jl. Lintas Liwa, Pekon Bakhu, Kecamatan Batu Ketulis, Kabupaten Lampung Barat, Provinsi Lampung"},{"No":34,"NPSN":69976004,"Nama":"MAS AL HIKMAH","Jenjang":"MA","Status":"SWASTA","Kecamatan":"Bandar Negeri Suoh","lat":-5.2201,"lng":104.297,"Alamat":"Jalan Raya Sukajadi Suoh, Desa Bandar Agung, Kecamatan Bandar Negeri Suoh, Kabupaten Lampung Barat, Provinsi Lampung."},{"No":35,"NPSN":10810186,"Nama":"SMA NEGERI 1 BANDAR NEGERI SUOH","Jenjang":"SMA","Status":"NEGERI","Kecamatan":"Bandar Negeri Suoh","lat":-5.2341,"lng":104.3193,"Alamat":"Jl. Raya Bandar Agung, Desa/Kelurahan Bandar Agung, Kecamatan Bandar Negeri Suoh, Kabupaten Lampung Barat, Provinsi Lampung"},{"No":36,"NPSN":10803627,"Nama":"SMAS NUSANTARA SUOH","Jenjang":"SMA","Status":"SWASTA","Kecamatan":"Bandar Negeri Suoh","lat":-5.2362,"lng":104.302,"Alamat":"Jl. Wisata Suoh, Tri Mekarjaya, Kec. Bandar Negeri Suoh, Kab. Lampung Barat, Provinsi Lampung"},{"No":37,"NPSN":69937599,"Nama":"SMK BHAKTI MULYA","Jenjang":"SMK","Status":"SWASTA","Kecamatan":"Bandar Negeri Suoh","lat":-5.2204,"lng":104.2788,"Alamat":"Jalan lintas sukabumi sanggi no. 72, Kec. Bandar Negeri Suoh, Kab. Lampung Barat, Prov. Lampung"},{"No":38,"NPSN":69812091,"Nama":"MAS AL MUNAWAROH","Jenjang":"MA","Status":"SWASTA","Kecamatan":"Pagar Dewa","lat":-4.88343,"lng":104.3908,"Alamat":"Jalan Lintas Pahayu Jaya, Kecamatan Pagar Dewa, Kabupaten Lampung Barat, Provinsi Lampung"},{"No":39,"NPSN":70049322,"Nama":"SMA NEGERI 2 PAGAR DEWA","Jenjang":"SMA","Status":"NEGERI","Kecamatan":"Pagar Dewa","lat":-4.9647,"lng":104.3922,"Alamat":"Jl. Sidomaju, Desa Margajaya, Kecamatan Pagar Dewa, Kabupaten Lampung Barat, Lampung"},{"No":40,"NPSN":10816209,"Nama":"SMAN 1 PAGAR DEWA","Jenjang":"SMA","Status":"NEGERI","Kecamatan":"Pagar Dewa","lat":-4.9096,"lng":104.2864,"Alamat":"Jl. Raya Unit VI, Kec. Pagar Dewa, Kab. Tulang Bawang Barat, Prov. Lampung."},{"No":41,"NPSN":10815004,"Nama":"SMKN 1 PAGAR DEWA","Jenjang":"SMK","Status":"NEGERI","Kecamatan":"Pagar Dewa","lat":-4.9714,"lng":104.3349,"Alamat":"Jalan Lintas basungan, Kec. Pagar Dewa, Kab. Lampung Barat, Prov. Lampung."}];
+
+// ─── HELPERS ─────────────────────────────────────────────────────────────────
+const C = { SMA:'#1d4ed8', SMK:'#b45309', MA:'#6d28d9' };
+const R = { NEGERI:'#047857', SWASTA:'#b91c1c' };
+function mc(d){ return C[d.Jenjang]||'#888'; }
+
+function svgIcon(d){
+  const c=mc(d), r=R[d.Status]||'#666';
+  return L.divIcon({ className:'', iconSize:[28,36], iconAnchor:[14,36], popupAnchor:[0,-38],
+    html:`<svg xmlns="http://www.w3.org/2000/svg" width="28" height="36" viewBox="0 0 28 36">
+      <path d="M14 0C6.3 0 0 6.3 0 14c0 9.8 14 22 14 22S28 23.8 28 14C28 6.3 21.7 0 14 0z" fill="${c}" stroke="${r}" stroke-width="2.5"/>
+      <circle cx="14" cy="14" r="6.5" fill="white" opacity=".9"/>
+      <text x="14" y="18" text-anchor="middle" font-size="7.5" font-weight="bold" fill="${c}" font-family="sans-serif">${d.Jenjang}</text>
+    </svg>`});
+}
+
+// ─── STATS ───────────────────────────────────────────────────────────────────
+const total  = DATA.length;
+const negeri = DATA.filter(d=>d.Status==='NEGERI').length;
+const swasta = DATA.filter(d=>d.Status==='SWASTA').length;
+const sma    = DATA.filter(d=>d.Jenjang==='SMA').length;
+const smk    = DATA.filter(d=>d.Jenjang==='SMK').length;
+const ma     = DATA.filter(d=>d.Jenjang==='MA').length;
+const kec    = [...new Set(DATA.map(d=>d.Kecamatan))].length;
+
+const STATS = [
+  {icon:'🏫',label:'Total Sekolah',value:total, bg:'#e8f5ee',ic:'#1a6644'},
+  {icon:'🟦',label:'SMA',          value:sma,   bg:'#eff6ff',ic:'#1d4ed8'},
+  {icon:'🟧',label:'SMK',          value:smk,   bg:'#fffbeb',ic:'#b45309'},
+  {icon:'🟪',label:'MA',           value:ma,    bg:'#f5f3ff',ic:'#6d28d9'},
+  {icon:'📍',label:'Kecamatan',    value:kec,   bg:'#ecfdf5',ic:'#047857'},
+];
+
+function renderStats(id){
+  document.getElementById(id).innerHTML = STATS.map(s=>`
+    <div class="stat-card">
+      <div class="stat-icon" style="background:${s.bg};color:${s.ic}">${s.icon}</div>
+      <div><div class="stat-label">${s.label}</div><div class="stat-value" style="color:${s.ic}">${s.value}</div></div>
+    </div>`).join('');
+}
+renderStats('statsRowBeranda');
+renderStats('statsRowPeta');
+renderStats('statsRowStatistik');
+
+// ─── MAP ─────────────────────────────────────────────────────────────────────
+const map = L.map('map').setView([-5.05,104.22],9);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+  attribution:'© OpenStreetMap contributors',maxZoom:18
+}).addTo(map);
+
+const markers = [];
+DATA.forEach(d => {
+  const m = L.marker([d.lat,d.lng],{icon:svgIcon(d)}).addTo(map);
+  m.bindPopup(`<div class="popup-inner">
+    <div class="popup-title">${d.Nama}</div>
+    <div class="popup-row">📍 ${d.Alamat}</div>
+    <div class="popup-row" style="margin-top:.35rem">
+      <span class="badge" style="background:${mc(d)}">${d.Jenjang}</span>
+      <span class="badge" style="background:${R[d.Status]}">${d.Status}</span>
+      <b>${d.Kecamatan}</b>
+    </div>
+    <div class="popup-row">NPSN: <b>${d.NPSN}</b></div>
+  </div>`);
+  markers.push({data:d,marker:m});
+});
+
+// ─── FILTER ───────────────────────────────────────────────────────────────────
+let activeFilter = 'all';
+document.querySelectorAll('.filter-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    activeFilter = btn.dataset.filter;
+    applyFilter();
+  });
+});
+
+function applyFilter(){
+  const q = document.getElementById('searchInput').value.toLowerCase();
+  markers.forEach(({data,marker}) => {
+    const show = (activeFilter==='all'||data.Jenjang===activeFilter||data.Status===activeFilter) &&
+                 (data.Nama.toLowerCase().includes(q)||data.Kecamatan.toLowerCase().includes(q));
+    show ? marker.addTo(map) : map.removeLayer(marker);
+  });
+  renderList();
+}
+document.getElementById('searchInput').addEventListener('input', applyFilter);
+
+// ─── LIST ─────────────────────────────────────────────────────────────────────
+function renderList(){
+  const q = document.getElementById('searchInput').value.toLowerCase();
+  const filtered = DATA.filter(d =>
+    (activeFilter==='all'||d.Jenjang===activeFilter||d.Status===activeFilter) &&
+    (d.Nama.toLowerCase().includes(q)||d.Kecamatan.toLowerCase().includes(q)));
+  document.getElementById('countBadge').textContent = `(${filtered.length} sekolah)`;
+  document.getElementById('schoolList').innerHTML = filtered.map(d=>`
+    <div class="school-item" data-idx="${d.No}" onclick="flyTo(${d.No})">
+      <div class="school-dot" style="background:${mc(d)}"></div>
+      <div>
+        <div class="school-name">${d.Nama}</div>
+        <div class="school-meta">
+          <span class="badge" style="background:${mc(d)}">${d.Jenjang}</span>
+          <span class="badge" style="background:${R[d.Status]}">${d.Status}</span>
+          ${d.Kecamatan}
+        </div>
+      </div>
+    </div>`).join('');
+}
+renderList();
+
+function flyTo(no){
+  const m = markers.find(x=>x.data.No===no);
+  if(!m) return;
+  document.querySelectorAll('.school-item').forEach(el=>el.classList.toggle('active',+el.dataset.idx===no));
+  map.flyTo([m.data.lat,m.data.lng],14,{duration:1});
+  setTimeout(()=>m.marker.openPopup(),900);
+}
+
+// ─── CHARTS ──────────────────────────────────────────────────────────────────
+const kecCounts = {};
+DATA.forEach(d=>{ kecCounts[d.Kecamatan]=(kecCounts[d.Kecamatan]||0)+1; });
+const sortedKec = Object.entries(kecCounts).sort((a,b)=>b[1]-a[1]);
+
+new Chart(document.getElementById('chartJenjang'),{
+  type:'doughnut',
+  data:{labels:['SMA','SMK','MA'],
+    datasets:[{data:[sma,smk,ma],backgroundColor:['#1d4ed8','#b45309','#6d28d9'],borderWidth:3,borderColor:'#fff'}]},
+  options:{plugins:{legend:{position:'bottom',labels:{font:{family:'Source Serif 4',weight:'700'},padding:12}}},cutout:'62%'}
+});
+
+new Chart(document.getElementById('chartStatus'),{
+  type:'doughnut',
+  data:{labels:['Negeri','Swasta'],
+    datasets:[{data:[negeri,swasta],backgroundColor:['#047857','#b91c1c'],borderWidth:3,borderColor:'#fff'}]},
+  options:{plugins:{legend:{position:'bottom',labels:{font:{family:'Source Serif 4',weight:'700'},padding:12}}},cutout:'62%'}
+});
+
+new Chart(document.getElementById('chartKecAll'),{
+  type:'bar',
+  data:{
+    labels:sortedKec.map(x=>x[0]),
+    datasets:[{label:'Jumlah Sekolah',data:sortedKec.map(x=>x[1]),
+      backgroundColor:sortedKec.map((_,i)=>`hsl(${150+i*15},55%,42%)`),borderRadius:6}]
+  },
+  options:{
+    indexAxis:'y',
+    plugins:{legend:{display:false}},
+    scales:{
+      x:{grid:{color:'#e5e7eb'},ticks:{font:{family:'Source Serif 4'}}},
+      y:{grid:{display:false},ticks:{font:{family:'Source Serif 4',weight:'600'},maxRotation:0}}
+    }
+  }
+});
+
+// ─── ANALISIS ─────────────────────────────────────────────────────────────────
+// Bar chart kecamatan
+const kecBar = document.getElementById('kecBarChart');
+const maxVal = sortedKec[0][1];
+kecBar.innerHTML = sortedKec.map(([name,count])=>`
+  <div class="kec-bar-item">
+    <div class="kec-bar-label">${name}</div>
+    <div class="kec-bar-track"><div class="kec-bar-fill" style="width:${(count/maxVal*100).toFixed(1)}%"></div></div>
+    <div class="kec-bar-num">${count}</div>
+  </div>`).join('');
+
+// Ratio table
+const ratioBody = document.getElementById('ratioTableBody');
+sortedKec.forEach(([kecName, total])=>{
+  const neg = DATA.filter(d=>d.Kecamatan===kecName&&d.Status==='NEGERI').length;
+  const sw  = DATA.filter(d=>d.Kecamatan===kecName&&d.Status==='SWASTA').length;
+  const ratio = neg>0&&sw>0 ? `${neg}:${sw}` : neg>0 ? 'All Neg.' : 'All Sw.';
+  const col = neg>sw ? '#047857' : sw>neg ? '#b91c1c' : '#b45309';
+  ratioBody.innerHTML += `<tr>
+    <td>${kecName}</td><td><b>${total}</b></td>
+    <td>${neg}</td><td>${sw}</td>
+    <td><span class="ratio-pill" style="background:${col}">${ratio}</span></td>
+  </tr>`;
+});
+
+// Findings
+const kecTop = sortedKec[0][0];
+const kecBot = sortedKec[sortedKec.length-1][0];
+const onlyOne = sortedKec.filter(([,c])=>c===1).map(([k])=>k);
+const pctNeg = ((negeri/total)*100).toFixed(0);
+document.getElementById('findingList').innerHTML = [
+  {icon:'📌',text:`<strong>${kecTop}</strong> merupakan kecamatan dengan konsentrasi sekolah tertinggi (${sortedKec[0][1]} sekolah), mencerminkan perannya sebagai pusat administratif dan pendidikan Kabupaten Lampung Barat.`},
+  {icon:'⚠️',text:`Terdapat <strong>${onlyOne.length} kecamatan</strong> yang hanya memiliki 1 sekolah (${onlyOne.slice(0,3).join(', ')}${onlyOne.length>3?'...':''}), menunjukkan keterbatasan akses pendidikan menengah di wilayah tersebut.`},
+  {icon:'🏛',text:`Sebanyak <strong>${pctNeg}%</strong> sekolah berstatus Negeri (${negeri} dari ${total}), mengindikasikan ketergantungan yang cukup tinggi pada sektor pendidikan pemerintah.`},
+  {icon:'📚',text:`Jenjang <strong>SMA</strong> mendominasi (${sma} sekolah = ${((sma/total)*100).toFixed(0)}%), diikuti SMK (${smk}) dan MA (${ma}). Keberadaan MA yang tersebar menunjukkan peran pesantren dan pendidikan Islam dalam ekosistem pendidikan lokal.`},
+  {icon:'🗺',text:`Persebaran spasial cenderung terkonsentrasi di jalur utama Liwa–Way Tenong–Kebun Tebu, sementara kecamatan yang lebih terpencil seperti <strong>${kecBot}</strong> masih kekurangan fasilitas pendidikan menengah.`},
+].map(f=>`<li><span class="finding-icon">${f.icon}</span><div>${f.text}</div></li>`).join('');
+
+// ─── NAVIGATION ───────────────────────────────────────────────────────────────
+function showSection(name){
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.nav-link').forEach(b=>b.classList.remove('active'));
+  document.getElementById('sec-'+name).classList.add('active');
+  document.querySelector(`.nav-link[onclick="showSection('${name}')"]`).classList.add('active');
+  if(name==='peta') setTimeout(()=>map.invalidateSize(),50);
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+// ─── FOTO PROFIL ──────────────────────────────────────────────────────────────
+document.getElementById('photoInput').addEventListener('change',function(){
+  const file=this.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=function(e){
+    const box=document.getElementById('avatarBox');
+    box.innerHTML=`<img src="${e.target.result}" alt="Foto Profil"/>`;
+    box.style.padding='0';
+    try{localStorage.setItem('profilePhoto',e.target.result);}catch(err){}
+  };
+  reader.readAsDataURL(file);
+});
+try{
+  const saved=localStorage.getItem('profilePhoto');
+  if(saved){const box=document.getElementById('avatarBox');box.innerHTML=`<img src="${saved}" alt="Foto Profil"/>`;box.style.padding='0';}
+}catch(err){}
+</script>
+</body>
+</html>
